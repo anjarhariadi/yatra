@@ -7,17 +7,31 @@ services:
     env_file:
       - .env
     depends_on:
-      - db
+      migrate:
+        condition: service_completed_successfully
     volumes:
       - ./public_data:/app/data/
     restart: unless-stopped
+
+  # one-off: applies prisma/migrations before the app starts
+  # (the runner image is standalone and has no prisma CLI)
+  migrate:
+    build:
+      context: .
+      target: builder
+    env_file:
+      - .env
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      db:
+        condition: service_healthy
 
   db:
     image: postgres:17-alpine
     container_name: yatra-db
     environment:
-      - POSTGRES_DB=${DB_USER}
-      - POSTGRES_USER=${DB_NAME}
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER}
       - POSTGRES_PASSWORD=${DB_PASSWORD}
     volumes:
       - ./db_data:/var/lib/postgresql/data:rw

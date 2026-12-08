@@ -16,12 +16,8 @@ export const categoryColors = [
 
 export const categorySchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
-  type: z.enum(categoryTypes, {
-    errorMap: () => ({ message: "Please select a category type" }),
-  }),
-  color: z.enum(categoryColors, {
-    errorMap: () => ({ message: "Please select a color" }),
-  }),
+  type: z.enum(categoryTypes, { error: "Please select a category type" }),
+  color: z.enum(categoryColors, { error: "Please select a color" }),
 });
 
 export type CategoryInput = z.infer<typeof categorySchema>;

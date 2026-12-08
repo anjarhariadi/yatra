@@ -26,7 +26,8 @@ function sumLatestPerWallet(
   for (const record of records) {
     if (cutoff && record.date > cutoff) continue;
     const existing = walletBalances.get(record.walletId);
-    if (!existing || record.date.getTime() > existing.date.getTime()) {
+    // >= so the newest record wins a same-day tie (input is sorted by date, then createdAt)
+    if (!existing || record.date.getTime() >= existing.date.getTime()) {
       walletBalances.set(record.walletId, {
         date: record.date,
         amount: record.amount,
@@ -130,15 +131,13 @@ export const chartsRouter = createTRPCRouter({
           ? generateWeeklyPeriods(firstDate, now)
           : generateMonthlyPeriods(firstDate, now);
 
-      const chartData = periods
-        .map((period) => {
-          const balance = findClosestRecord(recordDates, period);
-          return {
-            date: period.toISOString(),
-            balance: balance ?? 0,
-          };
-        })
-        .filter((item) => item.balance > 0);
+      // null = period before the first record; a real 0 balance is kept
+      const chartData = periods.flatMap((period) => {
+        const balance = findClosestRecord(recordDates, period);
+        return balance === null
+          ? []
+          : [{ date: period.toISOString(), balance }];
+      });
 
       if (chartData.length === 0) {
         const latestRecord = recordDates[recordDates.length - 1];
@@ -208,8 +207,7 @@ export const chartsRouter = createTRPCRouter({
           };
         })
         .filter(
-          (item): item is { date: string; balance: number } =>
-            item !== null && item.balance > 0,
+          (item): item is { date: string; balance: number } => item !== null,
         );
 
       if (chartData.length === 0 && records.length > 0) {

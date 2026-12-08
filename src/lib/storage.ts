@@ -62,7 +62,8 @@ export async function saveImage(
 }
 
 export async function deleteImage(imageUrl: string): Promise<void> {
-  const fileName = path.basename(imageUrl);
+  // stored URLs carry a "?t=<timestamp>" cache-buster
+  const fileName = path.basename(imageUrl.split("?")[0]);
   try {
     await unlink(path.join(UPLOAD_DIR, fileName));
   } catch {

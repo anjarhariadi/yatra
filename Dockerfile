@@ -32,8 +32,9 @@ RUN mkdir -p /app/data/uploads
 #   DATABASE_URL=postgresql://yatra:password@db:5432/yatra
 #   DIRECT_URL=postgresql://yatra:password@db:5432/yatra  
 #   ENCRYPTION_SECRET=your_strong_random_secret
-#   NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-#   NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+#   BETTER_AUTH_SECRET=your_strong_random_secret
+#   BETTER_AUTH_URL=https://your-domain
+# Migrations are not run here; docker-compose's "migrate" service applies them.
 # Optional:
 #   RESEND_API_KEY=your_resend_key
 #   RESEND_FROM=your_verification_email
