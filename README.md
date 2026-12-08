@@ -54,14 +54,21 @@ npm install
 cp .env.example .env
 ```
 
-Edit `.env` with your Supabase credentials:
+Edit `.env` with your credentials:
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
 DATABASE_URL=postgresql://postgres:password@db.project.supabase.co:5432/postgres
-DIRECT_URL=postgresql://postgres:password@db.project.supabase.co:5432/postgres
-ENCRYPTION_SECRET=your_strong_random_secret
+
+BETTER_AUTH_SECRET=auth_secret
+BETTER_AUTH_URL=https://yatra.algieba.top
+
+RESEND_API_KEY=api_key
+RESEND_FROM="Yatra <yatra@algieba.top>"
+
+# Generate a strong random string: openssl rand -base64 32
+ENCRYPTION_SECRET=very-secret-key
+
+UPLOAD_DIR=./data/uploads
 ```
 
 4. Generate Prisma client:
