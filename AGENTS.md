@@ -14,13 +14,13 @@ This file provides guidance to Agents when working with code in this repository.
 
 | Technology | Purpose |
 |------------|---------|
-| Next.js 15 | React framework with App Router |
+| Next.js 16 | React framework with App Router |
 | TypeScript | Type safety |
 | Prisma | ORM for database |
 | tRPC | Type-safe API layer |
 | TanStack Query | Data fetching (via tRPC) |
 | Superjson | JSON serialization for tRPC |
-| Supabase Auth | User authentication |
+| Better Auth | User authentication |
 | shadcn/ui | Component library |
 | Tailwind CSS | Styling |
 | Recharts | Charts (pie, line) |
@@ -46,6 +46,9 @@ npm run lint
 
 # Type check
 npm run typecheck
+
+# Unit tests
+npm test
 
 # Database
 npx prisma generate    # Generate Prisma client
@@ -77,7 +80,7 @@ src/
 │   ├── auth/              # Auth feature
 │   └── categories/        # Category feature
 ├── lib/                   # Utilities
-│   ├── supabase/          # Supabase client
+│   ├── auth.ts            # Better Auth server config
 │   ├── prisma/            # Prisma client
 │   ├── trpc/              # tRPC client
 │   └── utils.ts
@@ -96,7 +99,7 @@ src/
 
 - **Feature-based**: All code (components, types, validation) grouped by feature in `/src/features`
 - **tRPC API**: Type-safe API with routers in `/src/server/routers`
-- **App Router**: Next.js 15 with route groups `(auth)` and `(dashboard)`
+- **App Router**: Next.js 16 with route groups `(auth)` and `(dashboard)`
 - **Protected Procedures**: All database operations require authenticated user via tRPC middleware
 
 ---
@@ -133,7 +136,7 @@ src/
 - Use Sonner toast for notifications instead of alert() or setError
 
 ### Currency Handling
-- Currency: IDR (Indonesian Rupiah) - use Decimal type, never Float
+- Currency: IDR (Indonesian Rupiah). Amounts are stored encrypted as text (`Record.amount`) and decrypted with `Number()`; never store them in plain columns
 
 ---
 
@@ -141,5 +144,5 @@ src/
 
 - All tRPC procedures use `protectedProcedure` - unauthenticated access throws UNAUTHORIZED
 - Prisma queries filter by `ctx.user.id` for data isolation
-- Supabase Auth provides JWT via cookies; tRPC context validates with `getUser()`
+- Better Auth keeps the session in a cookie; tRPC context validates it with `auth.api.getSession()`
 - Forms use React Hook Form + Zod resolver for validation

@@ -15,11 +15,11 @@ Stop tracking every transaction. Just periodically record your balance and see w
 
 | Technology    | Purpose                         |
 | ------------- | ------------------------------- |
-| Next.js 15    | React framework with App Router |
+| Next.js 16    | React framework with App Router |
 | TypeScript    | Type safety                     |
 | Prisma        | ORM for database                |
 | tRPC          | Type-safe API layer             |
-| Supabase Auth | User authentication             |
+| Better Auth   | User authentication             |
 | PostgreSQL    | Database                        |
 | shadcn/ui     | Component library               |
 | Tailwind CSS  | Styling                         |
@@ -29,8 +29,8 @@ Stop tracking every transaction. Just periodically record your balance and see w
 
 ### Prerequisites
 
-- Node.js 18+
-- PostgreSQL database (Supabase recommended)
+- Node.js 24+
+- PostgreSQL database
 - npm or yarn
 
 ### Installation
@@ -57,7 +57,7 @@ cp .env.example .env
 Edit `.env` with your credentials:
 
 ```env
-DATABASE_URL=postgresql://postgres:password@db.project.supabase.co:5432/postgres
+DATABASE_URL=postgresql://postgres:password@localhost:5432/yatradb
 
 BETTER_AUTH_SECRET=auth_secret
 BETTER_AUTH_URL=https://yatra.algieba.top
@@ -99,10 +99,11 @@ npm run build        # Build for production
 npm run start        # Start production server
 npm run lint         # Run ESLint
 npm run typecheck    # Run TypeScript type checking
+npm test             # Run unit tests (node:test)
 
 # Database
-npm run db:generate  # Generate Prisma client
-npm run db:migrate   # Push schema to database
+npm run db:generate  # Create a new migration in development (prisma migrate dev)
+npm run db:migrate   # Apply pending migrations (prisma migrate deploy)
 ```
 
 ## Project Structure
@@ -126,7 +127,8 @@ src/
 │   ├── categories/        # Category feature
 │   └── records/           # Balance records feature
 ├── lib/                   # Utilities
-│   ├── supabase/          # Supabase client
+│   ├── auth.ts            # Better Auth server config
+│   ├── prisma/            # Prisma client
 │   ├── trpc/              # tRPC client
 │   └── encryption.ts      # Field encryption utilities
 └── server/                # tRPC server
@@ -134,10 +136,19 @@ src/
     └── trpc.ts            # tRPC initialization
 ```
 
+## Docker
+
+```bash
+docker compose up -d --build
+```
+
+The `migrate` service applies pending migrations before the app starts.
+Set `DB_USER`, `DB_NAME` and `DB_PASSWORD` in `.env` for the database container.
+
 ## Usage
 
 1. **Sign Up** - Create an account with email and password
-2. **Add Categories** - Use default categories or create custom ones
+2. **Add Categories** - Create categories (idle cash, hot cash, emergency fund)
 3. **Create Wallets** - Add wallets (bank accounts, cash, digital wallets)
 4. **Record Balances** - Periodically add your current balance
 5. **View Dashboard** - See total balance, category distribution charts
@@ -145,9 +156,9 @@ src/
 
 ## Security
 
-- Row Level Security (RLS) for data isolation
+- Every query is filtered by the signed-in user id for data isolation
 - Field-level encryption for sensitive data (amounts, notes)
-- Encryption key derived from user authentication (not stored in database)
+- Encryption key derived per user from `ENCRYPTION_SECRET` (not stored in database)
 - All API routes require authentication
 
 ## License

@@ -4,6 +4,23 @@ import { walletSchema } from "@/features/accounts/validation";
 import { TRPCError } from "@trpc/server";
 import { saveImage, deleteImage } from "@/lib/storage";
 import { encrypt, decrypt, deriveKey } from "@/lib/encryption";
+import { serializeCategory } from "./categories";
+import { serializeRecord } from "./records";
+import type { Category, Wallet } from "../../../prisma/generated/client";
+
+function serializeWallet(wallet: Wallet & { category: Category }, key: Buffer) {
+  return {
+    id: wallet.id,
+    name: wallet.name,
+    notes: wallet.notes ? decrypt(wallet.notes, key) : null,
+    imageUrl: wallet.imageUrl,
+    userId: wallet.userId,
+    categoryId: wallet.categoryId,
+    category: serializeCategory(wallet.category),
+    createdAt: wallet.createdAt.toISOString(),
+    updatedAt: wallet.updatedAt.toISOString(),
+  };
+}
 
 async function uploadWalletImage(
   imageBase64: string,
@@ -38,24 +55,7 @@ export const accountsRouter = createTRPCRouter({
     });
 
     return wallets.map((wallet) => ({
-      id: wallet.id,
-      name: wallet.name,
-      notes: wallet.notes ? decrypt(wallet.notes, key) : null,
-      imageUrl: wallet.imageUrl,
-      userId: wallet.userId,
-      categoryId: wallet.categoryId,
-      category: {
-        id: wallet.category.id,
-        name: wallet.category.name,
-        type: wallet.category.type,
-        color: wallet.category.color,
-        isDefault: wallet.category.isDefault,
-        userId: wallet.category.userId,
-        createdAt: wallet.category.createdAt.toISOString(),
-        updatedAt: wallet.category.updatedAt.toISOString(),
-      },
-      createdAt: wallet.createdAt.toISOString(),
-      updatedAt: wallet.updatedAt.toISOString(),
+      ...serializeWallet(wallet, key),
       currentBalance: wallet.records[0]?.amount
         ? Number(decrypt(wallet.records[0].amount, key))
         : 0,
@@ -91,32 +91,8 @@ export const accountsRouter = createTRPCRouter({
       }
 
       return {
-        id: wallet.id,
-        name: wallet.name,
-        notes: wallet.notes ? decrypt(wallet.notes, key) : null,
-        imageUrl: wallet.imageUrl,
-        userId: wallet.userId,
-        categoryId: wallet.categoryId,
-        category: {
-          id: wallet.category.id,
-          name: wallet.category.name,
-          type: wallet.category.type,
-          color: wallet.category.color,
-          isDefault: wallet.category.isDefault,
-          userId: wallet.category.userId,
-          createdAt: wallet.category.createdAt.toISOString(),
-          updatedAt: wallet.category.updatedAt.toISOString(),
-        },
-        createdAt: wallet.createdAt.toISOString(),
-        updatedAt: wallet.updatedAt.toISOString(),
-        records: wallet.records.map((r) => ({
-          id: r.id,
-          amount: Number(decrypt(r.amount, key)),
-          date: r.date.toISOString(),
-          notes: r.notes ? decrypt(r.notes, key) : null,
-          walletId: r.walletId,
-          createdAt: r.createdAt.toISOString(),
-        })),
+        ...serializeWallet(wallet, key),
+        records: wallet.records.map((r) => serializeRecord(r, key)),
         currentBalance: wallet.records[0]?.amount
           ? Number(decrypt(wallet.records[0].amount, key))
           : 0,
@@ -170,26 +146,7 @@ export const accountsRouter = createTRPCRouter({
         });
       }
 
-      return {
-        id: wallet.id,
-        name: wallet.name,
-        notes: wallet.notes ? decrypt(wallet.notes, key) : null,
-        imageUrl,
-        userId: wallet.userId,
-        categoryId: wallet.categoryId,
-        category: {
-          id: wallet.category.id,
-          name: wallet.category.name,
-          type: wallet.category.type,
-          color: wallet.category.color,
-          isDefault: wallet.category.isDefault,
-          userId: wallet.category.userId,
-          createdAt: wallet.category.createdAt.toISOString(),
-          updatedAt: wallet.category.updatedAt.toISOString(),
-        },
-        createdAt: wallet.createdAt.toISOString(),
-        updatedAt: wallet.updatedAt.toISOString(),
-      };
+      return { ...serializeWallet(wallet, key), imageUrl };
     }),
 
   update: protectedProcedure
@@ -279,26 +236,7 @@ export const accountsRouter = createTRPCRouter({
         },
       });
 
-      return {
-        id: wallet.id,
-        name: wallet.name,
-        notes: wallet.notes ? decrypt(wallet.notes, key) : null,
-        imageUrl: wallet.imageUrl,
-        userId: wallet.userId,
-        categoryId: wallet.categoryId,
-        category: {
-          id: wallet.category.id,
-          name: wallet.category.name,
-          type: wallet.category.type,
-          color: wallet.category.color,
-          isDefault: wallet.category.isDefault,
-          userId: wallet.category.userId,
-          createdAt: wallet.category.createdAt.toISOString(),
-          updatedAt: wallet.category.updatedAt.toISOString(),
-        },
-        createdAt: wallet.createdAt.toISOString(),
-        updatedAt: wallet.updatedAt.toISOString(),
-      };
+      return serializeWallet(wallet, key);
     }),
 
   delete: protectedProcedure

@@ -58,7 +58,6 @@ export async function GET(
           name: c.name,
           type: c.type,
           color: c.color,
-          isDefault: c.isDefault,
           createdAt: c.createdAt.toISOString(),
         })),
         wallets: wallets.map((w) => ({

@@ -19,7 +19,6 @@ interface WalletCategory {
   name: string;
   type: string;
   color: string;
-  isDefault: boolean;
   userId: string;
   createdAt: string;
   updatedAt: string;

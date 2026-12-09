@@ -8,11 +8,11 @@
  *
  * 🟢 You can import this file directly.
  */
-export type * from './models/Category'
-export type * from './models/Wallet'
-export type * from './models/Record'
-export type * from './models/User'
-export type * from './models/Session'
-export type * from './models/Account'
-export type * from './models/Verification'
-export type * from './commonInputTypes'
+export type * from './models/Category.ts'
+export type * from './models/Wallet.ts'
+export type * from './models/Record.ts'
+export type * from './models/User.ts'
+export type * from './models/Session.ts'
+export type * from './models/Account.ts'
+export type * from './models/Verification.ts'
+export type * from './commonInputTypes.ts'

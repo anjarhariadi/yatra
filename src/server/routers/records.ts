@@ -3,85 +3,65 @@ import { createTRPCRouter, protectedProcedure } from '../trpc'
 import { recordSchema, recordUpdateSchema } from '@/features/records/validation'
 import { TRPCError } from '@trpc/server'
 import { encrypt, decrypt, deriveKey } from '@/lib/encryption'
+import type { Record as RecordRow } from '../../../prisma/generated/client'
+
+export function serializeRecord(record: RecordRow, key: Buffer) {
+  return {
+    id: record.id,
+    amount: Number(decrypt(record.amount, key)),
+    date: record.date.toISOString(),
+    notes: record.notes ? decrypt(record.notes, key) : null,
+    walletId: record.walletId,
+    createdAt: record.createdAt.toISOString(),
+  }
+}
+
+const walletNotFound = () =>
+  new TRPCError({ code: 'NOT_FOUND', message: 'Wallet not found' })
+
+// NOT_FOUND for missing and for other users' records alike, so ids don't leak
+const recordNotFound = () =>
+  new TRPCError({ code: 'NOT_FOUND', message: 'Record not found' })
 
 export const recordsRouter = createTRPCRouter({
   create: protectedProcedure
     .input(recordSchema)
     .mutation(async ({ ctx, input }) => {
       const wallet = await ctx.db.wallet.findFirst({
-        where: {
-          id: input.walletId,
-          userId: ctx.user!.id,
-        },
+        where: { id: input.walletId, userId: ctx.user!.id },
       })
-
-      if (!wallet) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Wallet not found',
-        })
-      }
+      if (!wallet) throw walletNotFound()
 
       const key = deriveKey(ctx.user!.id).key
-      const encryptedAmount = encrypt(input.amount.toString(), key)
-      const encryptedNotes = input.notes ? encrypt(input.notes, key) : null
 
       const record = await ctx.db.record.create({
         data: {
           walletId: input.walletId,
-          amount: encryptedAmount,
+          amount: encrypt(input.amount.toString(), key),
           date: new Date(input.date),
-          notes: encryptedNotes,
+          notes: input.notes ? encrypt(input.notes, key) : null,
         },
       })
 
-      return {
-        id: record.id,
-        amount: Number(decrypt(record.amount, key)),
-        date: record.date.toISOString(),
-        notes: record.notes ? decrypt(record.notes, key) : null,
-        walletId: record.walletId,
-        createdAt: record.createdAt.toISOString(),
-      }
+      return serializeRecord(record, key)
     }),
 
   getByWalletId: protectedProcedure
     .input(z.object({ walletId: z.string() }))
     .query(async ({ ctx, input }) => {
       const wallet = await ctx.db.wallet.findFirst({
-        where: {
-          id: input.walletId,
-          userId: ctx.user!.id,
-        },
+        where: { id: input.walletId, userId: ctx.user!.id },
       })
-
-      if (!wallet) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Wallet not found',
-        })
-      }
+      if (!wallet) throw walletNotFound()
 
       const key = deriveKey(ctx.user!.id).key
 
       const records = await ctx.db.record.findMany({
-        where: {
-          walletId: input.walletId,
-        },
-        orderBy: [
-          { date: 'desc' },
-          { createdAt: 'desc' },
-        ],
+        where: { walletId: input.walletId },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       })
 
-      return records.map((r) => ({
-        id: r.id,
-        amount: Number(decrypt(r.amount, key)),
-        date: r.date.toISOString(),
-        notes: r.notes ? decrypt(r.notes, key) : null,
-        walletId: r.walletId,
-        createdAt: r.createdAt.toISOString(),
-      }))
+      return records.map((r) => serializeRecord(r, key))
     }),
 
   update: protectedProcedure
@@ -93,27 +73,9 @@ export const recordsRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const existing = await ctx.db.record.findFirst({
-        where: {
-          id: input.id,
-        },
-        include: {
-          wallet: true,
-        },
+        where: { id: input.id, wallet: { userId: ctx.user!.id } },
       })
-
-      if (!existing) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Record not found',
-        })
-      }
-
-      if (existing.wallet.userId !== ctx.user!.id) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'You do not have permission to update this record',
-        })
-      }
+      if (!existing) throw recordNotFound()
 
       const key = deriveKey(ctx.user!.id).key
 
@@ -134,53 +96,21 @@ export const recordsRouter = createTRPCRouter({
       }
 
       const record = await ctx.db.record.update({
-        where: {
-          id: input.id,
-        },
+        where: { id: input.id },
         data: updateData,
       })
 
-      return {
-        id: record.id,
-        amount: Number(decrypt(record.amount, key)),
-        date: record.date.toISOString(),
-        notes: record.notes ? decrypt(record.notes, key) : null,
-        walletId: record.walletId,
-        createdAt: record.createdAt.toISOString(),
-      }
+      return serializeRecord(record, key)
     }),
 
   delete: protectedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      const record = await ctx.db.record.findFirst({
-        where: {
-          id: input.id,
-        },
-        include: {
-          wallet: true,
-        },
+      // deleteMany accepts the relation filter, so ownership is checked in the same query
+      const { count } = await ctx.db.record.deleteMany({
+        where: { id: input.id, wallet: { userId: ctx.user!.id } },
       })
-
-      if (!record) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Record not found',
-        })
-      }
-
-      if (record.wallet.userId !== ctx.user!.id) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'You do not have permission to delete this record',
-        })
-      }
-
-      await ctx.db.record.delete({
-        where: {
-          id: input.id,
-        },
-      })
+      if (count === 0) throw recordNotFound()
 
       return { success: true }
     }),

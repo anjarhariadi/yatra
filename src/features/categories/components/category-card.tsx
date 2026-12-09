@@ -13,7 +13,6 @@ interface CategoryCardProps {
     name: string;
     type: CategoryType;
     color: string;
-    isDefault: boolean;
     _count?: { wallets: number };
   };
   onDelete: (id: string) => void;
@@ -28,7 +27,7 @@ export function CategoryCard({
   isDeleting,
 }: CategoryCardProps) {
   const walletCount = category._count?.wallets ?? 0;
-  const canDelete = !category.isDefault && walletCount === 0;
+  const canDelete = walletCount === 0;
 
   return (
     <Card>
@@ -50,20 +49,15 @@ export function CategoryCard({
         <p className="text-sm text-muted-foreground">
           {walletCount} wallet{walletCount !== 1 ? "s" : ""}
         </p>
-        {category.isDefault && (
-          <p className="text-xs text-muted-foreground mt-2">Default category</p>
-        )}
         <div className="flex gap-2 mt-4">
-          {!category.isDefault && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onEdit(category.id)}
-            >
-              <Pencil className="h-4 w-4 mr-1" />
-              Edit
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onEdit(category.id)}
+          >
+            <Pencil className="h-4 w-4 mr-1" />
+            Edit
+          </Button>
           {canDelete && (
             <Button
               variant="outline"

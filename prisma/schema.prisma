@@ -21,7 +21,6 @@ model Category {
   name      String
   type      CategoryType
   color     String       @default("chart-1")
-  isDefault Boolean      @default(false)
 
   wallets   Wallet[]
   createdAt DateTime @default(now())
