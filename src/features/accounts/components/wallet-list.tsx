@@ -39,12 +39,16 @@ const STALE_DAYS = 30;
 const relativeTime = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 function lastUpdatedLabel(lastRecordDate: string | null) {
-  if (!lastRecordDate) return { text: "No records yet", stale: true };
+  if (!lastRecordDate)
+    return { prefix: "", text: "No records yet", stale: true };
   const days = daysSince(lastRecordDate);
-  return {
-    text: `Updated ${relativeTime.format(-days, "day")}`,
-    stale: days > STALE_DAYS,
-  };
+  const text =
+    days < 30
+      ? relativeTime.format(-days, "day")
+      : days < 365
+        ? relativeTime.format(-Math.floor(days / 30), "month")
+        : relativeTime.format(-Math.floor(days / 365), "year");
+  return { prefix: "Updated ", text, stale: days > STALE_DAYS };
 }
 
 export function WalletList() {
@@ -181,7 +185,7 @@ export function WalletList() {
                     </ItemTitle>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <ItemDescription
-                        className="text-xs px-1.5 py-0.5 rounded-full border w-fit"
+                        className="text-xs px-1.5 py-0.5 rounded-full border w-fit whitespace-nowrap"
                         style={categoryBadgeStyle(wallet.category.color)}
                       >
                         {wallet.category.name}
@@ -215,6 +219,9 @@ export function WalletList() {
                             : "text-muted-foreground",
                         )}
                       >
+                        <span className="hidden sm:inline">
+                          {updated.prefix}
+                        </span>
                         {updated.text}
                       </span>
                     </div>
