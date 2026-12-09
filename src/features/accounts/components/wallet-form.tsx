@@ -95,6 +95,7 @@ export function WalletForm({ onSuccess }: WalletFormProps) {
           {preview ? (
             <div className="relative w-16 h-16 rounded-md overflow-hidden border shrink-0">
               <Image
+                unoptimized
                 src={preview}
                 alt="Preview"
                 fill

@@ -3,7 +3,7 @@ import { z } from "zod";
 export const recordSchema = z.object({
   walletId: z.string().min(1, "Wallet is required"),
   amount: z.number().nonnegative("Amount must be positive"),
-  date: z.string().min(1, "Date is required"),
+  date: z.iso.date("Date is required"),
   notes: z.string().max(500).optional(),
 });
 

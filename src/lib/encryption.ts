@@ -27,8 +27,15 @@ function deriveSaltFromUserId(userId: string): Buffer {
   return hash.subarray(0, SALT_LENGTH)
 }
 
-export function deriveKey(userId: string, existingSalt?: Buffer): DerivedKey {
-  const salt = existingSalt ?? deriveSaltFromUserId(userId)
+// pbkdf2Sync blocks the event loop for tens of ms; the result never changes per user
+// shortcut: per-process cache, grows by one small entry per user; fine for a personal app
+const keyCache = new Map<string, DerivedKey>()
+
+export function deriveKey(userId: string): DerivedKey {
+  const cached = keyCache.get(userId)
+  if (cached) return cached
+
+  const salt = deriveSaltFromUserId(userId)
   const secret = getEncryptionSecret()
   const keyMaterial = `${secret}:${userId}`
   const key = pbkdf2Sync(
@@ -38,7 +45,9 @@ export function deriveKey(userId: string, existingSalt?: Buffer): DerivedKey {
     KEY_LENGTH,
     PBKDF2_DIGEST
   )
-  return { key, salt }
+  const derived = { key, salt }
+  keyCache.set(userId, derived)
+  return derived
 }
 
 export function encrypt(text: string, key: Buffer): string {
@@ -68,42 +77,28 @@ export function decrypt(encryptedData: string, key: Buffer): string {
     return ''
   }
 
-  try {
-    const combined = Buffer.from(encryptedData, 'base64')
+  // Throws on bad data or a wrong key: a silent '' would show every balance as 0
+  // when ENCRYPTION_SECRET is wrong, instead of an error.
+  const combined = Buffer.from(encryptedData, 'base64')
 
-    if (combined.length < IV_LENGTH + AUTH_TAG_LENGTH) {
-      console.error('Encrypted data too short:', combined.length)
-      return ''
-    }
-
-    const iv = combined.subarray(0, IV_LENGTH)
-    const authTag = combined.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH)
-    const encrypted = combined.subarray(IV_LENGTH + AUTH_TAG_LENGTH)
-
-    const decipher = createDecipheriv(ALGORITHM, key, iv, {
-      authTagLength: AUTH_TAG_LENGTH,
-    })
-
-    decipher.setAuthTag(authTag)
-
-    const decrypted = Buffer.concat([
-      decipher.update(encrypted),
-      decipher.final(),
-    ])
-
-    return decrypted.toString('utf8')
-  } catch (error) {
-    console.error('Decryption failed:', error)
-    return ''
+  if (combined.length < IV_LENGTH + AUTH_TAG_LENGTH) {
+    throw new Error(`Encrypted data too short: ${combined.length} bytes`)
   }
-}
 
-export function encryptNumber(value: number, key: Buffer): string {
-  return encrypt(value.toString(), key)
-}
+  const iv = combined.subarray(0, IV_LENGTH)
+  const authTag = combined.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH)
+  const encrypted = combined.subarray(IV_LENGTH + AUTH_TAG_LENGTH)
 
-export function decryptToNumber(encryptedData: string, key: Buffer): number {
-  const decrypted = decrypt(encryptedData, key)
-  const parsed = parseFloat(decrypted)
-  return isNaN(parsed) ? 0 : parsed
+  const decipher = createDecipheriv(ALGORITHM, key, iv, {
+    authTagLength: AUTH_TAG_LENGTH,
+  })
+
+  decipher.setAuthTag(authTag)
+
+  const decrypted = Buffer.concat([
+    decipher.update(encrypted),
+    decipher.final(),
+  ])
+
+  return decrypted.toString('utf8')
 }

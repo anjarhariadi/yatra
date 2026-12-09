@@ -111,6 +111,7 @@ export function WalletList() {
                   >
                     {wallet.imageUrl ? (
                       <Image
+                        unoptimized
                         src={wallet.imageUrl}
                         alt={wallet.name}
                         fill

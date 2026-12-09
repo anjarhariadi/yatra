@@ -2,50 +2,23 @@ import { z } from "zod";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 import { TRPCError } from "@trpc/server";
 import {
-  getMonthEndDate,
   generateWeeklyPeriods,
   generateMonthlyPeriods,
-  findClosestRecord,
+  sortRecords,
+  sumLatestPerWallet,
+  balanceChart,
+  type BalanceRecord,
 } from "@/lib/date-utils";
 import { decrypt, deriveKey } from "@/lib/encryption";
 
 const periodSchema = z.enum(["weekly", "monthly"]);
-
-interface DecryptedRecord {
-  walletId: string;
-  date: Date;
-  amount: number;
-  createdAt: Date;
-}
-
-function sumLatestPerWallet(
-  records: DecryptedRecord[],
-  cutoff?: Date,
-): number {
-  const walletBalances = new Map<string, { date: Date; amount: number }>();
-  for (const record of records) {
-    if (cutoff && record.date > cutoff) continue;
-    const existing = walletBalances.get(record.walletId);
-    // >= so the newest record wins a same-day tie (input is sorted by date, then createdAt)
-    if (!existing || record.date.getTime() >= existing.date.getTime()) {
-      walletBalances.set(record.walletId, {
-        date: record.date,
-        amount: record.amount,
-      });
-    }
-  }
-  return Array.from(walletBalances.values()).reduce(
-    (sum, val) => sum + val.amount,
-    0,
-  );
-}
 
 function getLastMonthEnd(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), 0);
 }
 
-function compareToLastMonth(records: DecryptedRecord[]) {
+function compareToLastMonth(records: BalanceRecord[]) {
   if (records.length === 0) {
     return { changePercent: null, direction: "flat" as const };
   }
@@ -117,37 +90,21 @@ export const chartsRouter = createTRPCRouter({
         return [];
       }
 
-      const recordDates = records.map((r) => ({
-        date: new Date(r.date),
+      // already sorted by date, then createdAt
+      const decrypted = records.map((r) => ({
+        walletId: r.walletId,
+        date: r.date,
         amount: Number(decrypt(r.amount, key)),
         createdAt: r.createdAt,
       }));
 
-      const firstDate = recordDates[0].date;
       const now = new Date();
-
       const periods =
         input.period === "weekly"
-          ? generateWeeklyPeriods(firstDate, now)
-          : generateMonthlyPeriods(firstDate, now);
+          ? generateWeeklyPeriods(decrypted[0].date, now)
+          : generateMonthlyPeriods(decrypted[0].date, now);
 
-      // null = period before the first record; a real 0 balance is kept
-      const chartData = periods.flatMap((period) => {
-        const balance = findClosestRecord(recordDates, period);
-        return balance === null
-          ? []
-          : [{ date: period.toISOString(), balance }];
-      });
-
-      if (chartData.length === 0) {
-        const latestRecord = recordDates[recordDates.length - 1];
-        chartData.push({
-          date: getMonthEndDate(latestRecord.date).toISOString(),
-          balance: latestRecord.amount,
-        });
-      }
-
-      return chartData;
+      return balanceChart(decrypted, periods);
     }),
 
   getDashboardData: protectedProcedure.query(async ({ ctx }) => {
@@ -168,13 +125,16 @@ export const chartsRouter = createTRPCRouter({
       },
     });
 
-    const records: DecryptedRecord[] = wallets.flatMap((wallet) =>
-      wallet.records.map((r) => ({
-        walletId: wallet.id,
-        date: new Date(r.date),
-        amount: Number(decrypt(r.amount, key)),
-        createdAt: r.createdAt,
-      })),
+    // flatMap gives per-wallet order; the sums and charts need global date order
+    const records = sortRecords(
+      wallets.flatMap((wallet) =>
+        wallet.records.map((r) => ({
+          walletId: wallet.id,
+          date: r.date,
+          amount: Number(decrypt(r.amount, key)),
+          createdAt: r.createdAt,
+        })),
+      ),
     );
 
     const walletCount = wallets.length;
@@ -196,32 +156,8 @@ export const chartsRouter = createTRPCRouter({
     const weeklyPeriods = generateWeeklyPeriods(firstDate, now);
     const monthlyPeriods = generateMonthlyPeriods(firstDate, now);
 
-    const buildGlobalChart = (periods: Date[]) => {
-      const chartData = periods
-        .map((period) => {
-          const prevRecords = records.filter((r) => r.date <= period);
-          if (prevRecords.length === 0) return null;
-          return {
-            date: period.toISOString(),
-            balance: sumLatestPerWallet(prevRecords),
-          };
-        })
-        .filter(
-          (item): item is { date: string; balance: number } => item !== null,
-        );
-
-      if (chartData.length === 0 && records.length > 0) {
-        const latestDate = records[records.length - 1].date;
-        chartData.push({
-          date: getMonthEndDate(latestDate).toISOString(),
-          balance: sumLatestPerWallet(records),
-        });
-      }
-      return chartData;
-    };
-
-    const weeklyChartData = buildGlobalChart(weeklyPeriods);
-    const monthlyChartData = buildGlobalChart(monthlyPeriods);
+    const weeklyChartData = balanceChart(records, weeklyPeriods);
+    const monthlyChartData = balanceChart(records, monthlyPeriods);
 
     const distribution = wallets.map((wallet, index) => {
       const latest = wallet.records[wallet.records.length - 1];

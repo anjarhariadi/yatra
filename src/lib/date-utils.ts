@@ -51,24 +51,64 @@ export function generateMonthlyPeriods(startDate: Date, endDate: Date): Date[] {
   return periods;
 }
 
-export function findClosestRecord(
-  records: { date: Date; amount: number; createdAt?: Date }[],
-  targetDate: Date,
-): number | null {
-  const validRecords = records
-    .filter((r) => r.date <= targetDate)
-    .sort((a, b) => {
-      const dateDiff = b.date.getTime() - a.date.getTime();
-      if (dateDiff !== 0) return dateDiff;
-      if (a.createdAt && b.createdAt) {
-        return b.createdAt.getTime() - a.createdAt.getTime();
-      }
-      return 0;
-    });
+export interface BalanceRecord {
+  walletId: string;
+  date: Date;
+  amount: number;
+  createdAt: Date;
+}
 
-  if (validRecords.length === 0) {
-    return null;
+export function sortRecords(records: BalanceRecord[]): BalanceRecord[] {
+  return records.sort(
+    (a, b) =>
+      a.date.getTime() - b.date.getTime() ||
+      a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+}
+
+// Sum of each wallet's latest balance on or before `cutoff`.
+// `records` must be sorted with sortRecords, so the last one per wallet wins.
+export function sumLatestPerWallet(
+  records: BalanceRecord[],
+  cutoff?: Date,
+): number {
+  const latest = new Map<string, number>();
+  for (const r of records) {
+    if (cutoff && r.date > cutoff) continue;
+    latest.set(r.walletId, r.amount);
+  }
+  let sum = 0;
+  for (const amount of latest.values()) sum += amount;
+  return sum;
+}
+
+// Total balance at the end of each period, in one pass over `records`
+// (sorted with sortRecords). Periods before the first record are skipped.
+export function balanceChart(
+  records: BalanceRecord[],
+  periods: Date[],
+): { date: string; balance: number }[] {
+  const latest = new Map<string, number>();
+  const chart: { date: string; balance: number }[] = [];
+  let i = 0;
+
+  for (const period of periods) {
+    while (i < records.length && records[i].date <= period) {
+      latest.set(records[i].walletId, records[i].amount);
+      i++;
+    }
+    if (latest.size === 0) continue;
+    let balance = 0;
+    for (const amount of latest.values()) balance += amount;
+    chart.push({ date: period.toISOString(), balance });
   }
 
-  return validRecords[0].amount;
+  // all records lie after the last period (future-dated): show them as one point
+  if (chart.length === 0 && records.length > 0) {
+    chart.push({
+      date: getMonthEndDate(records[records.length - 1].date).toISOString(),
+      balance: sumLatestPerWallet(records),
+    });
+  }
+  return chart;
 }

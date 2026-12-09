@@ -115,6 +115,7 @@ export function WalletEditForm({ id, onSuccess }: WalletEditFormProps) {
           {preview || wallet.imageUrl ? (
             <div className="relative w-16 h-16 rounded-md overflow-hidden border shrink-0">
               <Image
+                unoptimized
                 src={preview || wallet.imageUrl || ""}
                 alt="Preview"
                 fill

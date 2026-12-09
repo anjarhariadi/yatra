@@ -53,6 +53,7 @@ export function WalletDetailHeader({
           {wallet.imageUrl ? (
             <div className="relative w-16 h-16 rounded-md overflow-hidden">
               <Image
+                unoptimized
                 src={wallet.imageUrl}
                 alt={wallet.name}
                 fill
