@@ -64,10 +64,31 @@ export function WalletFilters() {
       value.includes(item) ? value.filter((v) => v !== item) : [...value, item],
     );
 
+  const hasActive = category.length > 0 || type.length > 0 || sort !== "desc";
+  const reset = () => {
+    setCategory(null);
+    setType(null);
+    setSort(null);
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Sort</span>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-muted-foreground">
+            Sort
+          </span>
+          {hasActive && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-xs"
+              onClick={reset}
+            >
+              Reset
+            </Button>
+          )}
+        </div>
         <Select
           value={sort}
           onValueChange={(v) => setSort(v as "asc" | "desc")}
@@ -117,11 +138,25 @@ export function WalletFilters() {
 }
 
 export function WalletFiltersSheet() {
+  const [category] = useQueryState("category", sortOptions.category);
+  const [type] = useQueryState("type", sortOptions.type);
+  const activeCount = category.length + type.length;
+
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="icon" className="lg:hidden">
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 rounded-full lg:hidden"
+        >
           <Filter className="h-4 w-4" />
+          <span className="sr-only">Filter & Sort</span>
+          {activeCount > 0 && (
+            <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+              {activeCount}
+            </span>
+          )}
         </Button>
       </SheetTrigger>
       <SheetContent side="bottom" className="lg:hidden">

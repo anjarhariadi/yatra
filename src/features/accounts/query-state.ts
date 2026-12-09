@@ -8,4 +8,5 @@ export const sortOptions = {
   },
   category: parseAsArrayOf(parseAsString).withDefault([] as string[]),
   type: parseAsArrayOf(parseAsString).withDefault([] as string[]),
+  q: parseAsString.withDefault(""),
 };

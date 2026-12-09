@@ -112,3 +112,9 @@ export function balanceChart(
   }
   return chart;
 }
+
+// Record dates are date-only (stored at UTC midnight), so compare UTC calendar days
+export function daysSince(isoDate: string, now = new Date()): number {
+  const today = Date.parse(now.toISOString().slice(0, 10));
+  return Math.round((today - Date.parse(isoDate.slice(0, 10))) / 86_400_000);
+}

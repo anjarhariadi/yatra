@@ -59,6 +59,7 @@ export const accountsRouter = createTRPCRouter({
       currentBalance: wallet.records[0]?.amount
         ? Number(decrypt(wallet.records[0].amount, key))
         : 0,
+      lastRecordDate: wallet.records[0]?.date.toISOString() ?? null,
       _count: {
         records: wallet._count.records,
       },

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   balanceChart,
+  daysSince,
   generateMonthlyPeriods,
   sortRecords,
   sumLatestPerWallet,
@@ -105,4 +106,11 @@ test("generateMonthlyPeriods crosses the year boundary", () => {
       [2026, 1, 28],
     ],
   );
+});
+
+test("daysSince counts whole UTC calendar days", () => {
+  const now = new Date("2026-12-09T23:30:00Z");
+  assert.equal(daysSince("2026-12-09T00:00:00.000Z", now), 0);
+  assert.equal(daysSince("2026-12-08T00:00:00.000Z", now), 1);
+  assert.equal(daysSince("2026-11-09T00:00:00.000Z", now), 30);
 });
